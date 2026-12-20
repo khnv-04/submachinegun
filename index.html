@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảo Tàng Vũ Khí - Một số loại súng tiểu liên</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#07080a',
+                            900: '#0c0e12',
+                            800: '#14171f',
+                            700: '#1e222e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(12, 14, 18, 0.5);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.35);
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(245, 158, 11, 0.6);
+        }
+
+        .hud-panel {
+            background: linear-gradient(145deg, rgba(16, 18, 24, 0.82), rgba(10, 12, 16, 0.90));
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .hud-panel:hover {
+            border-color: rgba(245, 158, 11, 0.38);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 24px rgba(245, 158, 11, 0.08), inset 0 1px 0 rgba(245, 158, 11, 0.15);
+        }
+
+        .corner-accent {
+            position: relative;
+        }
+
+        .corner-accent::before,
+        .corner-accent::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+            border-color: #f59e0b;
+            opacity: 0.75;
+            transition: border-color 0.4s;
+        }
+
+        .corner-accent::before {
+            top: -1px;
+            left: -1px;
+            border-top: 2px solid;
+            border-left: 2px solid;
+            border-top-left-radius: 0.75rem;
+        }
+
+        .corner-accent::after {
+            bottom: -1px;
+            right: -1px;
+            border-bottom: 2px solid;
+            border-right: 2px solid;
+            border-bottom-right-radius: 0.75rem;
+        }
+
+        .theme-thompson .corner-accent::before,
+        .theme-thompson .corner-accent::after {
+            border-color: #3b82f6;
+        }
+
+        .theme-thompson .hud-panel:hover {
+            border-color: rgba(59, 130, 246, 0.38);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 24px rgba(59, 130, 246, 0.15), inset 0 1px 0 rgba(59, 130, 246, 0.15);
+        }
+
+        .content-fade {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .content-hidden {
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+        }
+
+        .bg-museum-radial {
+            background: radial-gradient(circle at 50% 45%, #161922 0%, #090a0e 65%, #050608 100%);
+        }
+
+        #viewer-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            outline: none;
+        }
+
+        /* Tab Active States */
+        .tab-active-mp40 {
+            background: #f59e0b;
+            color: #07080a;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+        }
+
+        .tab-active-thompson {
+            background: #3b82f6;
+            color: #07080a;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .tab-inactive {
+            color: #a1a1aa;
+            background: transparent;
+        }
+
+        .tab-inactive:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+
+<body
+    class="bg-obsidian-950 text-zinc-100 font-sans antialiased overflow-hidden h-screen w-screen relative select-none bg-museum-radial transition-colors duration-700"
+    id="body-container">
+
+    <!-- 3D VIEWER CONTAINER -->
+    <div id="canvas-wrapper" class="absolute inset-0 z-0">
+        <canvas id="viewer-canvas"></canvas>
+    </div>
+
+    <!-- MAIN SELECTOR TABS -->
+    <div
+        class="fixed top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-obsidian-950/80 backdrop-blur-md p-1.5 rounded-2xl border border-white/10 shadow-2xl">
+        <button onclick="switchWeapon('mp40')" id="tab-mp40"
+            class="weapon-tab tab-active-mp40 relative px-6 py-2.5 rounded-xl text-sm font-mono font-bold transition-all duration-300">
+            MP40
+        </button>
+        <button onclick="switchWeapon('thompson')" id="tab-thompson"
+            class="weapon-tab tab-inactive relative px-6 py-2.5 rounded-xl text-sm font-mono font-bold transition-all duration-300">
+            THOMPSON
+        </button>
+    </div>
+
+    <!-- TOP HUD HEADER -->
+    <header class="fixed top-4 left-4 sm:left-6 z-30 flex items-center pointer-events-none">
+        <div
+            class="pointer-events-auto flex items-center gap-3.5 hud-panel px-4 py-2.5 rounded-xl border border-white/10">
+            <div id="title-indicator"
+                class="w-2.5 h-8 rounded-full bg-gradient-to-b from-amber-400 to-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.5)] transition-colors duration-500">
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span id="title-tag"
+                        class="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400 transition-colors duration-500">Hồ
+                        Sơ Hiện Vật 3D</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                </div>
+                <h1 id="weapon-title"
+                    class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight content-fade">
+                    MP 40 <span class="text-zinc-400 font-normal">Maschinenpistole 40</span>
+                </h1>
+            </div>
+        </div>
+    </header>
+
+    <!-- RIGHT HUD HEADER (Toggles) -->
+    <header class="fixed top-4 right-4 sm:right-6 z-30 flex items-center pointer-events-none">
+        <div class="pointer-events-auto flex items-center gap-2">
+            <button id="btn-toggle-panels"
+                class="hud-panel px-3 py-2.5 rounded-xl text-zinc-200 hover:text-white flex items-center gap-1.5 text-xs font-mono transition-colors cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                </svg>
+                <span id="label-panel-toggle" class="hidden md:inline">Ẩn Bảng</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- LEFT SIDE PANEL -->
+    <aside id="panel-left"
+        class="fixed top-24 bottom-20 left-4 sm:left-6 w-[300px] lg:w-[340px] z-20 flex flex-col hud-panel corner-accent rounded-xl overflow-hidden transition-transform duration-500">
+        <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+            <div class="flex items-center gap-2.5">
+                <svg id="icon-left" class="w-4 h-4 text-amber-400 transition-colors duration-500" fill="none"
+                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                </svg>
+                <h2 id="header-left"
+                    class="text-xs font-mono uppercase tracking-[0.18em] text-amber-400 font-semibold transition-colors duration-500">
+                    Lịch Sử & Xuất Xứ</h2>
+            </div>
+            <span class="text-[10px] font-mono text-zinc-500">SEC-01</span>
+        </div>
+        <div id="left-content" class="p-5 overflow-y-auto space-y-6 flex-1 content-fade">
+            <!-- Dynamic Content Injected Here -->
+        </div>
+    </aside>
+
+    <!-- RIGHT SIDE PANEL -->
+    <aside id="panel-right"
+        class="fixed top-24 bottom-20 right-4 sm:right-6 w-[300px] lg:w-[340px] z-20 flex flex-col hud-panel corner-accent rounded-xl overflow-hidden transition-transform duration-500">
+        <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+            <div class="flex items-center gap-2.5">
+                <svg id="icon-right" class="w-4 h-4 text-amber-400 transition-colors duration-500" fill="none"
+                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                </svg>
+                <h2 id="header-right"
+                    class="text-xs font-mono uppercase tracking-[0.18em] text-amber-400 font-semibold transition-colors duration-500">
+                    Thông Số Kỹ Thuật</h2>
+            </div>
+            <span class="text-[10px] font-mono text-zinc-500">SEC-02</span>
+        </div>
+        <div id="right-content" class="p-5 overflow-y-auto space-y-5 flex-1 content-fade">
+            <!-- Dynamic Content Injected Here -->
+        </div>
+    </aside>
+
+    <!-- BOTTOM CONTROL DOCK -->
+    <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-auto max-w-[95vw]">
+        <div class="hud-panel px-2.5 py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 shadow-2xl">
+            <button id="btn-autorotate"
+                class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/40 text-xs font-mono transition-all cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+                <span class="hidden sm:inline">Tự động xoay</span>
+            </button>
+            <button id="btn-reset-cam"
+                class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-200 border border-white/5 text-xs font-mono transition-all cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                </svg>
+                <span class="hidden sm:inline">Đặt lại góc</span>
+            </button>
+            <div class="w-[1px] h-6 bg-white/10 mx-1"></div>
+            <div class="flex items-center gap-1 bg-obsidian-950/60 p-1 rounded-xl border border-white/5">
+                <button data-light="studio"
+                    class="light-btn px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500 text-obsidian-950 font-semibold transition-all cursor-pointer">Studio</button>
+                <button data-light="warm"
+                    class="light-btn px-2.5 py-1 rounded-lg text-[11px] font-mono text-zinc-400 hover:text-white transition-all cursor-pointer">Warm</button>
+                <button data-light="dramatic"
+                    class="light-btn px-2.5 py-1 rounded-lg text-[11px] font-mono text-zinc-400 hover:text-white transition-all cursor-pointer">Dramatic</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- TOAST -->
+    <div id="toast-container"
+        class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center"></div>
+
+    <!-- SCRIPT APPLICATION -->
+    <script>
+        // --- DATA DICTIONARY FOR WEAPONS ---
+        const WEAPONS_DATA = {
+            mp40: {
+                themeColor: 'amber',
+                titleHTML: 'MP 40 <span class="text-zinc-400 font-normal">Maschinenpistole 40</span>',
+                modelURL: 'mp_40_submachine_gun.glb', // <-- CHANGED TO GLB
+                leftPanel: `
+                    <div
+                class="p-4 rounded-xl bg-white/[0.03] border border-white/5 hover:border-amber-500/20 transition-colors">
+                <div class="flex items-center gap-3 mb-2.5">
+                    <div
+                        class="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500/20 to-amber-900/20 border border-amber-500/30 flex items-center justify-center text-amber-400 font-mono font-bold text-sm">
+                        HV
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">Heinrich Vollmer</h3>
+                        <p class="text-[11px] font-mono text-amber-400/90">Kỹ Sư Vũ Khí Đức (1885–1961)</p>
+                    </div>
+                </div>
+                <p class="text-xs text-zinc-300 leading-relaxed">
+                    Năm <strong class="text-white">1938</strong>, ông thiết kế mẫu MP38 và sau đó được tối ưu hóa thành
+                    MP40. Đây là một trong những mẫu tiểu liên tiên phong sử dụng <em class="text-amber-300/90">kỹ thuật
+                        dập thép nguyên khối và nhựa tổng hợp</em>, tối ưu hóa cho sản xuất hàng loạt trong điều kiện
+                    chiến tranh.
+                </p>
+            </div>
+
+            <!-- Timeline -->
+            <div>
+                <h3 class="text-[11px] font-mono uppercase tracking-widest text-zinc-400 mb-4 flex items-center gap-2">
+                    <span class="w-4 h-[1px] bg-amber-500/60"></span>
+                    Dòng Thời Gian Phát Triển
+                </h3>
+
+                <div
+                    class="relative pl-5 space-y-5 before:content-[''] before:absolute before:left-[6px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-gradient-to-b before:from-amber-400 before:via-amber-600/40 before:to-transparent">
+
+                    <!-- 1938 -->
+                    <div class="relative group animate-fade-up" style="animation-delay: 0.15s;">
+                        <span
+                            class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-obsidian-900 border-2 border-amber-400 group-hover:bg-amber-400 transition-colors shadow-[0_0_8px_rgba(245,158,11,0.6)]"></span>
+                        <div class="text-xs font-mono font-bold text-amber-400 mb-0.5">1938</div>
+                        <h4 class="text-xs font-semibold text-white">Ra mắt phiên bản MP38</h4>
+                        <p class="text-[11.5px] text-zinc-400 leading-relaxed mt-1">
+                            Được thiết kế ban đầu cho lính dù (Fallschirmjäger) và bộ binh cơ giới, trang bị báng gấp
+                            tiện lợi và ngoại hình nhỏ gọn.
+                        </p>
+                    </div>
+
+                    <!-- 1940 -->
+                    <div class="relative group animate-fade-up" style="animation-delay: 0.3s;">
+                        <span
+                            class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-obsidian-900 border-2 border-amber-500/80 group-hover:bg-amber-400 transition-colors"></span>
+                        <div class="text-xs font-mono font-bold text-amber-400 mb-0.5">1940</div>
+                        <h4 class="text-xs font-semibold text-white">Đại trà hóa MP40</h4>
+                        <p class="text-[11.5px] text-zinc-400 leading-relaxed mt-1">
+                            Lược bỏ bớt các chi tiết phay kim loại tốn kém, chuyển hoàn toàn sang quy trình dập tấm và
+                            hàn thép, giảm giá thành.
+                        </p>
+                    </div>
+
+                    <!-- 1945 -->
+                    <div class="relative group animate-fade-up" style="animation-delay: 0.45s;">
+                        <span
+                            class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-obsidian-900 border-2 border-amber-500/80 group-hover:bg-amber-400 transition-colors"></span>
+                        <div class="text-xs font-mono font-bold text-amber-400 mb-0.5">1940 - 1945</div>
+                        <h4 class="text-xs font-semibold text-white">Thế chiến II</h4>
+                        <p class="text-[11.5px] text-zinc-400 leading-relaxed mt-1">
+                            Sản xuất hơn 1.1 triệu khẩu, thường được mệnh danh (sai lệch) là "Schmeisser". Trở thành
+                            biểu tượng của bộ binh Đức.
+                        </p>
+                    </div>
+                </div>
+            </div>
+                `,
+                rightPanel: `
+                    <div>
+                <h3 class="text-[11px] font-mono uppercase tracking-widest text-zinc-400 mb-3 flex items-center gap-2">
+                    <span class="w-4 h-[1px] bg-amber-500/60"></span>
+                    Thông Số Kỹ Thuật
+                </h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Cỡ đạn</span>
+                        <span class="text-sm font-mono font-semibold text-white mt-0.5 block">9×19mm Para</span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Tốc độ bắn</span>
+                        <span class="text-sm font-mono font-semibold text-amber-400 mt-0.5 block">500–550 <span
+                                class="text-[10px] text-zinc-400 font-normal">v/p</span></span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Trọng lượng</span>
+                        <span class="text-sm font-mono font-semibold text-white mt-0.5 block">3.97 <span
+                                class="text-[10px] text-zinc-400 font-normal">kg</span></span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Tầm hiệu quả</span>
+                        <span class="text-sm font-mono font-semibold text-white mt-0.5 block">100–200 <span
+                                class="text-[10px] text-zinc-400 font-normal">m</span></span>
+                    </div>
+                </div>
+                <div class="mt-2.5 p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                    <span class="block text-[10px] font-mono text-zinc-400 uppercase">Băng đạn tiêu chuẩn</span>
+                    <span class="text-xs text-zinc-200 mt-1 block leading-snug">
+                        Hộp đạn thẳng <strong class="text-amber-400 font-mono">32</strong> viên.
+                    </span>
+                </div>
+            </div>
+
+            <!-- Pros -->
+            <div class="space-y-2.5">
+                <div
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-mono font-semibold uppercase tracking-wider">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                    Ưu điểm nổi bật
+                </div>
+                <ul class="space-y-2 text-xs text-zinc-300">
+                    <li
+                        class="flex items-start gap-2.5 p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Thiết kế đột phá:</strong> Không sử dụng ốp gỗ, báng gập giúp
+                            súng vô cùng gọn gàng trong tác chiến hẹp.</span>
+                    </li>
+                    <li
+                        class="flex items-start gap-2.5 p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Dễ kiểm soát nhịp bắn:</strong> Tốc độ bắn chậm (500 v/p) giúp
+                            tiết kiệm đạn và tăng độ chính xác.</span>
+                    </li>
+                    <li
+                        class="flex items-start gap-2.5 p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Chi phí thấp:</strong> Các chi tiết dập kim loại giúp sản xuất
+                            nhanh chóng trên quy mô cực lớn.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Cons -->
+            <div class="space-y-2.5">
+                <div
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-mono font-semibold uppercase tracking-wider">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    Nhược điểm
+                </div>
+                <ul class="space-y-2 text-xs text-zinc-300">
+                    <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-rose-950/20 border border-rose-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Lò xo băng đạn yếu:</strong> Dễ kẹt đạn khi có bụi bẩn hoặc nếu
+                            xạ thủ vô tình nắm quá chặt vào băng đạn.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-rose-950/20 border border-rose-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Thiếu ốp lót tay:</strong> Nòng súng truyền nhiệt nhanh có thể
+                            gây bỏng cho người sử dụng khi bắn lâu.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-rose-950/20 border border-rose-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Chỉ bắn liên thanh:</strong> Không trang bị nấc gạt bắn phát
+                            một (semi-auto).</span>
+                    </li>
+                </ul>
+            </div>
+                `
+            },
+            thompson: {
+                themeColor: 'blue',
+                titleHTML: 'M1A1 <span class="text-zinc-400 font-normal">Thompson Submachine Gun</span>',
+                modelURL: 'thompson.glb', // <-- CHANGED TO GLB
+                leftPanel: `
+                    
+            <!-- Inventor Card -->
+            <div
+                class="p-4 rounded-xl bg-white/[0.03] border border-white/5 hover:border-blue-500/20 transition-colors">
+                <div class="flex items-center gap-3 mb-2.5">
+                    <div
+                        class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500/20 to-blue-900/20 border border-blue-500/30 flex items-center justify-center text-blue-400 font-mono font-bold text-sm">
+                        JT
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">John T. Thompson</h3>
+                        <p class="text-[11px] font-mono text-blue-400/90">Tướng Quân Đội Hoa Kỳ (1860–1940)</p>
+                    </div>
+                </div>
+                <p class="text-xs text-zinc-300 leading-relaxed">
+                    Năm <strong class="text-white">1918</strong>, chứng kiến sự bế tắc của chiến tranh chiến hào trong
+                    Thế chiến I, ông phát minh ra khẩu tiểu liên Thompson với khát vọng tạo ra một <em
+                        class="text-blue-300/90">"cây chổi quét chiến hào"</em> (trench broom) cầm tay có hỏa lực cực
+                    mạnh.
+                </p>
+            </div>
+
+            <!-- Timeline -->
+            <div>
+                <h3 class="text-[11px] font-mono uppercase tracking-widest text-zinc-400 mb-4 flex items-center gap-2">
+                    <span class="w-4 h-[1px] bg-blue-500/60"></span>
+                    Dòng Thời Gian Phát Triển
+                </h3>
+
+                <div
+                    class="relative pl-5 space-y-5 before:content-[''] before:absolute before:left-[6px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-gradient-to-b before:from-blue-400 before:via-blue-600/40 before:to-transparent">
+
+                    <!-- 1918 -->
+                    <div class="relative group animate-fade-up" style="animation-delay: 0.15s;">
+                        <span
+                            class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-obsidian-900 border-2 border-blue-400 group-hover:bg-blue-400 transition-colors shadow-[0_0_8px_rgba(245,158,11,0.6)]"></span>
+                        <div class="text-xs font-mono font-bold text-blue-400 mb-0.5">1918</div>
+                        <h4 class="text-xs font-semibold text-white">Ra đời nguyên mẫu</h4>
+                        <p class="text-[11.5px] text-zinc-400 leading-relaxed mt-1">
+                            Nguyên mẫu hoàn thiện đúng vào dịp Thế chiến I kết thúc, nhưng đặt nền móng cho dòng vũ khí
+                            tự động cỡ nhỏ hiện đại.
+                        </p>
+                    </div>
+
+                    <!-- 1920s -->
+                    <div class="relative group animate-fade-up" style="animation-delay: 0.3s;">
+                        <span
+                            class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-obsidian-900 border-2 border-blue-500/80 group-hover:bg-blue-400 transition-colors"></span>
+                        <div class="text-xs font-mono font-bold text-blue-400 mb-0.5">Thập niên 1920</div>
+                        <h4 class="text-xs font-semibold text-white">Thời kỳ Cấm rượu ở Mỹ</h4>
+                        <p class="text-[11.5px] text-zinc-400 leading-relaxed mt-1">
+                            Nổi tiếng toàn cầu với biệt danh <strong class="text-zinc-200">"Tommy Gun"</strong> hay
+                            <strong class="text-zinc-200">"Chicago Typewriter"</strong> khi được cả giới băng đảng lẫn
+                            lực lượng thực thi pháp luật ưa chuộng.
+                        </p>
+                    </div>
+
+                    <!-- 1940s -->
+                    <div class="relative group animate-fade-up" style="animation-delay: 0.45s;">
+                        <span
+                            class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-obsidian-900 border-2 border-blue-500/80 group-hover:bg-blue-400 transition-colors"></span>
+                        <div class="text-xs font-mono font-bold text-blue-400 mb-0.5">Thập niên 1940</div>
+                        <h4 class="text-xs font-semibold text-white">Thế chiến II (M1 / M1A1)</h4>
+                        <p class="text-[11.5px] text-zinc-400 leading-relaxed mt-1">
+                            Được đơn giản hóa cơ khí để sản xuất hàng loạt hơn 1,5 triệu khẩu, trở thành biểu tượng của
+                            bộ binh Đồng minh trên mọi mặt trận.
+                        </p>
+                    </div>
+                </div>
+            </div>
+                `,
+                rightPanel: `
+                    
+        
+            <!-- Technical Specs Grid -->
+            <div>
+                <h3 class="text-[11px] font-mono uppercase tracking-widest text-zinc-400 mb-3 flex items-center gap-2">
+                    <span class="w-4 h-[1px] bg-blue-500/60"></span>
+                    Thông Số Kỹ Thuật
+                </h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Cỡ đạn</span>
+                        <span class="text-sm font-mono font-semibold text-white mt-0.5 block">.45 ACP</span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Tốc độ bắn</span>
+                        <span class="text-sm font-mono font-semibold text-blue-400 mt-0.5 block">600–800 <span
+                                class="text-[10px] text-zinc-400 font-normal">v/p</span></span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Trọng lượng</span>
+                        <span class="text-sm font-mono font-semibold text-white mt-0.5 block">4.5–4.9 <span
+                                class="text-[10px] text-zinc-400 font-normal">kg</span></span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                        <span class="block text-[10px] font-mono text-zinc-400 uppercase">Tầm hiệu quả</span>
+                        <span class="text-sm font-mono font-semibold text-white mt-0.5 block">50–150 <span
+                                class="text-[10px] text-zinc-400 font-normal">m</span></span>
+                    </div>
+                </div>
+                <div class="mt-2.5 p-3 rounded-lg bg-white/[0.03] border border-white/5">
+                    <span class="block text-[10px] font-mono text-zinc-400 uppercase">Băng đạn tiêu chuẩn</span>
+                    <span class="text-xs text-zinc-200 mt-1 block leading-snug">
+                        Hộp đạn tròn <strong class="text-blue-400 font-mono">50 / 100</strong> viên hoặc băng thẳng
+                        <strong class="text-blue-400 font-mono">20 / 30</strong> viên.
+                    </span>
+                </div>
+            </div>
+
+            <!-- Pros -->
+            <div class="space-y-2.5">
+                <div
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[11px] font-mono font-semibold uppercase tracking-wider">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                    Ưu điểm nổi bật
+                </div>
+                <ul class="space-y-2 text-xs text-zinc-300">
+                    <li
+                        class="flex items-start gap-2.5 p-2.5 rounded-lg bg-blue-950/20 border border-blue-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Hỏa lực cận chiến mạnh:</strong> Đạn .45 ACP có sức dừng
+                            (stopping power) cực lớn.</span>
+                    </li>
+                    <li
+                        class="flex items-start gap-2.5 p-2.5 rounded-lg bg-blue-950/20 border border-blue-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Độ tin cậy cao:</strong> Hoạt động bền bỉ trong môi trường khắc
+                            nghiệt.</span>
+                    </li>
+                    <li
+                        class="flex items-start gap-2.5 p-2.5 rounded-lg bg-blue-950/20 border border-blue-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Dễ kiểm soát độ giật:</strong> Nhờ trọng lượng thân súng nặng
+                            và đầm tay.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Cons -->
+            <div class="space-y-2.5">
+                <div
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-mono font-semibold uppercase tracking-wider">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    Nhược điểm
+                </div>
+                <ul class="space-y-2 text-xs text-zinc-300">
+                    <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-rose-950/20 border border-rose-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Khối lượng khá nặng:</strong> Gây mỏi khi hành quân đường dài
+                            (nặng hơn cả súng trường M1 Garand).</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-rose-950/20 border border-rose-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Chi phí sản xuất cao:</strong> Gia công phay thép phức tạp,
+                            nhất là bản M1928.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5 p-2.5 rounded-lg bg-rose-950/20 border border-rose-500/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+                        <span><strong class="text-white">Tầm bắn hiệu quả ngắn:</strong> Hạn chế khi giao tranh ở cự ly
+                            trung và xa.</span>
+                    </li>
+                </ul>
+            </div>
+                `
+            }
+        };
+
+        // --- GLOBAL VARIABLES ---
+        let currentWeaponKey = null;
+        let loadedModels = { mp40: null, thompson: null };
+        let activeModel = null;
+
+        // --- TOAST FUNCTION ---
+        const toastContainer = document.getElementById('toast-container');
+        function showToast(message, type = 'info') {
+            const el = document.createElement('div');
+            const borderColor = type === 'error' ? 'border-rose-500/50 text-rose-300' : (type === 'success' ? 'border-emerald-500/50 text-emerald-300' : (type === 'blue' ? 'border-blue-500/50 text-blue-300' : 'border-amber-500/50 text-amber-300'));
+            el.className = `px-4 py-2 rounded-xl bg-obsidian-900/95 backdrop-blur-md border ${borderColor} text-xs font-mono shadow-xl transition-all duration-300 opacity-0 -translate-y-2`;
+            el.textContent = message;
+            toastContainer.appendChild(el);
+            requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        // --- THREE.JS SETUP ---
+        const canvas = document.getElementById('viewer-canvas');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x090a0e, 0.045);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        const DEFAULT_CAM_POS = new THREE.Vector3(4.2, 2.1, 5.2);
+        camera.position.copy(DEFAULT_CAM_POS);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.2;
+        controls.maxDistance = 18;
+        controls.minDistance = 1.2;
+        controls.maxPolarAngle = Math.PI * 0.55;
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.45); scene.add(ambientLight);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.8); keyLight.position.set(5, 8, 6); keyLight.castShadow = true; scene.add(keyLight);
+        const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.7); fillLight.position.set(-6, 3, -4); scene.add(fillLight);
+        const rimLight = new THREE.DirectionalLight(0xf59e0b, 1.2); rimLight.position.set(0, 4, -7); scene.add(rimLight);
+
+        // Grid Floor
+        const gridHelper = new THREE.GridHelper(18, 24, 0x444444, 0x1e222e);
+        gridHelper.position.y = -1.2;
+        gridHelper.material.opacity = 0.35;
+        gridHelper.material.transparent = true;
+        scene.add(gridHelper);
+
+        // Hologram Placeholder (Appears while loading)
+        const placeholderGroup = new THREE.Group();
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.2 });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.64, 64), ringMat);
+        ring.rotation.x = -Math.PI / 2; ring.position.y = -1.18;
+        placeholderGroup.add(ring);
+        const boxGeo = new THREE.BoxGeometry(2, 0.5, 0.2);
+        const boxMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.1 });
+        const boxWire = new THREE.Mesh(boxGeo, boxMat);
+        placeholderGroup.add(boxWire);
+        scene.add(placeholderGroup);
+        placeholderGroup.visible = false;
+
+        const loader = new THREE.GLTFLoader();
+
+        function normalizeAndCenter(object) {
+            const box = new THREE.Box3().setFromObject(object);
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scale = 3.8 / maxDim;
+            object.scale.setScalar(scale);
+            box.setFromObject(object);
+            const scaledCenter = box.getCenter(new THREE.Vector3());
+            object.position.sub(scaledCenter);
+            object.position.y += 0.15;
+        }
+
+        function loadModelToScene(weaponKey) {
+            // Remove current model
+            if (activeModel) {
+                scene.remove(activeModel);
+                activeModel = null;
+            }
+
+            // Check cache
+            if (loadedModels[weaponKey]) {
+                activeModel = loadedModels[weaponKey];
+                scene.add(activeModel);
+                return;
+            }
+
+            // Not loaded yet, show hologram and load
+            placeholderGroup.visible = true;
+            const url = WEAPONS_DATA[weaponKey].modelURL;
+            showToast(`Đang tải mô hình ${weaponKey.toUpperCase()}...`, 'info');
+
+            loader.load(url, (gltf) => {
+                const model = gltf.scene;
+                model.traverse(child => { if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; } });
+                normalizeAndCenter(model);
+
+                loadedModels[weaponKey] = model; // Cache it
+
+                if (currentWeaponKey === weaponKey) {
+                    placeholderGroup.visible = false;
+                    activeModel = model;
+                    scene.add(activeModel);
+                    showToast(`Đã tải ${weaponKey.toUpperCase()}!`, WEAPONS_DATA[weaponKey].themeColor === 'blue' ? 'blue' : 'success');
+                }
+            }, undefined, (err) => {
+                console.error('Lỗi tải model:', err);
+                if (currentWeaponKey === weaponKey) {
+                    showToast(`Không tìm thấy file ${url}. Vui lòng kiểm tra thư mục.`, 'error');
+                }
+            });
+        }
+
+        // --- WEAPON SWITCHING LOGIC ---
+        window.switchWeapon = function (weaponKey) {
+            if (currentWeaponKey === weaponKey) return;
+            currentWeaponKey = weaponKey;
+            const data = WEAPONS_DATA[weaponKey];
+
+            // 1. Update Tabs UI
+            document.getElementById('tab-mp40').className = weaponKey === 'mp40'
+                ? 'weapon-tab tab-active-mp40 relative px-6 py-2.5 rounded-xl text-sm font-mono font-bold transition-all duration-300'
+                : 'weapon-tab tab-inactive relative px-6 py-2.5 rounded-xl text-sm font-mono font-bold transition-all duration-300';
+
+            document.getElementById('tab-thompson').className = weaponKey === 'thompson'
+                ? 'weapon-tab tab-active-thompson relative px-6 py-2.5 rounded-xl text-sm font-mono font-bold transition-all duration-300'
+                : 'weapon-tab tab-inactive relative px-6 py-2.5 rounded-xl text-sm font-mono font-bold transition-all duration-300';
+
+            // 2. Update Theme Colors (Body class & specific elements)
+            const body = document.getElementById('body-container');
+            const titleInd = document.getElementById('title-indicator');
+            const titleTag = document.getElementById('title-tag');
+            const iconLeft = document.getElementById('icon-left');
+            const iconRight = document.getElementById('icon-right');
+            const headerLeft = document.getElementById('header-left');
+            const headerRight = document.getElementById('header-right');
+
+            if (weaponKey === 'thompson') {
+                body.classList.add('theme-thompson');
+                titleInd.className = "w-2.5 h-8 rounded-full bg-gradient-to-b from-blue-400 to-blue-700 shadow-[0_0_12px_rgba(59,130,246,0.5)] transition-colors duration-500";
+                titleTag.className = "text-[10px] font-mono uppercase tracking-[0.2em] text-blue-400 transition-colors duration-500";
+                iconLeft.classList.replace('text-amber-400', 'text-blue-400');
+                iconRight.classList.replace('text-amber-400', 'text-blue-400');
+                headerLeft.classList.replace('text-amber-400', 'text-blue-400');
+                headerRight.classList.replace('text-amber-400', 'text-blue-400');
+                rimLight.color.setHex(0x3b82f6); // Change rim light to blue
+            } else {
+                body.classList.remove('theme-thompson');
+                titleInd.className = "w-2.5 h-8 rounded-full bg-gradient-to-b from-amber-400 to-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.5)] transition-colors duration-500";
+                titleTag.className = "text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400 transition-colors duration-500";
+                iconLeft.classList.replace('text-blue-400', 'text-amber-400');
+                iconRight.classList.replace('text-blue-400', 'text-amber-400');
+                headerLeft.classList.replace('text-blue-400', 'text-amber-400');
+                headerRight.classList.replace('text-blue-400', 'text-amber-400');
+                rimLight.color.setHex(0xf59e0b); // Change rim light back to amber
+            }
+
+            // 3. Fade Out, Swap Text, Fade In
+            const faders = document.querySelectorAll('.content-fade');
+            faders.forEach(el => el.classList.add('content-hidden'));
+
+            setTimeout(() => {
+                document.getElementById('weapon-title').innerHTML = data.titleHTML;
+                document.getElementById('left-content').innerHTML = data.leftPanel;
+                document.getElementById('right-content').innerHTML = data.rightPanel;
+
+                faders.forEach(el => el.classList.remove('content-hidden'));
+            }, 300);
+
+            // 4. Load & Swap 3D Model
+            loadModelToScene(weaponKey);
+        };
+
+        // --- CONTROLS UI ---
+        let panelsVisible = true;
+        document.getElementById('btn-toggle-panels').addEventListener('click', () => {
+            panelsVisible = !panelsVisible;
+            const pl = document.getElementById('panel-left');
+            const pr = document.getElementById('panel-right');
+            if (panelsVisible) {
+                pl.style.transform = 'translateX(0)'; pr.style.transform = 'translateX(0)';
+                pl.style.opacity = '1'; pr.style.opacity = '1';
+                document.getElementById('label-panel-toggle').textContent = 'Ẩn Bảng';
+            } else {
+                pl.style.transform = 'translateX(-120%)'; pr.style.transform = 'translateX(120%)';
+                pl.style.opacity = '0'; pr.style.opacity = '0';
+                document.getElementById('label-panel-toggle').textContent = 'Hiện Bảng';
+            }
+        });
+
+        const btnAutoRotate = document.getElementById('btn-autorotate');
+        btnAutoRotate.addEventListener('click', () => {
+            controls.autoRotate = !controls.autoRotate;
+            if (controls.autoRotate) {
+                btnAutoRotate.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/40 text-xs font-mono transition-all cursor-pointer';
+                if (currentWeaponKey === 'thompson') btnAutoRotate.className = btnAutoRotate.className.replace(/amber/g, 'blue');
+            } else {
+                btnAutoRotate.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 border border-white/5 text-xs font-mono transition-all cursor-pointer';
+            }
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            camera.position.copy(DEFAULT_CAM_POS);
+            controls.target.set(0, 0, 0); controls.update();
+            showToast('Đã đặt lại góc nhìn', 'info');
+        });
+
+        // Lighting System
+        const lightButtons = document.querySelectorAll('.light-btn');
+        lightButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.light;
+                if (mode === 'studio') { ambientLight.intensity = 0.5; keyLight.intensity = 1.8; fillLight.intensity = 0.8; rimLight.intensity = 1.1; renderer.toneMappingExposure = 1.15; }
+                if (mode === 'warm') { ambientLight.intensity = 0.65; keyLight.intensity = 2.2; fillLight.intensity = 0.55; rimLight.intensity = 0.9; renderer.toneMappingExposure = 1.1; }
+                if (mode === 'dramatic') { ambientLight.intensity = 0.2; keyLight.intensity = 2.8; fillLight.intensity = 0.3; rimLight.intensity = 2.4; renderer.toneMappingExposure = 1.25; }
+
+                lightButtons.forEach(b => b.className = 'light-btn px-2.5 py-1 rounded-lg text-[11px] font-mono text-zinc-400 hover:text-white transition-all cursor-pointer');
+
+                let activeColor = currentWeaponKey === 'thompson' ? 'bg-blue-500' : 'bg-amber-500';
+                btn.className = `light-btn px-2.5 py-1 rounded-lg text-[11px] font-mono ${activeColor} text-obsidian-950 font-semibold transition-all cursor-pointer`;
+            });
+        });
+
+        // --- WINDOW EVENTS & ANIMATION LOOP ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            if (placeholderGroup.visible) {
+                ring.rotation.z = elapsed * 0.5;
+                boxWire.rotation.y = elapsed;
+                boxWire.position.y = Math.sin(elapsed * 2) * 0.1;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            // Initialize with MP40
+            switchWeapon('mp40');
+            animate();
+        };
+    </script>
+</body>
+
+</html>
